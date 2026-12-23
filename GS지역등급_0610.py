@@ -404,11 +404,11 @@ GROUP BY jk.jk_gb, jk.jk_code, jk.jk_nm
 ;'''
 
 conn = pymysql.connect(
-    host="218.237.65.225",
+    host="**",
     port=3306,
-    user="wjd2165_dev",
-    password="K5jqKGWFZAg2RvT",
-    database="modueum",
+    user="**",
+    password="**",
+    database="**",
     charset="utf8mb4",
     autocommit=True
 )
@@ -450,11 +450,11 @@ ORDER BY
 '''
 
 conn = pymysql.connect(
-    host="218.237.65.225",
+    host="**",
     port=3306,
-    user="wjd2165_dev",
-    password="K5jqKGWFZAg2RvT",
-    database="modueum",
+    user="**",
+    password="**",
+    database="**",
     charset="utf8mb4",
     autocommit=True
 )
@@ -501,11 +501,11 @@ ORDER BY
 '''
 
 conn = pymysql.connect(
-    host="218.237.65.225",
+    host="**",
     port=3306,
-    user="wjd2165_dev",
-    password="K5jqKGWFZAg2RvT",
-    database="modueum",
+    user="**",
+    password="**",
+    database="**",
     charset="utf8mb4",
     autocommit=True
 )
@@ -961,11 +961,11 @@ WHERE jk.jk_gb='A'
 '''
 
 conn = pymysql.connect(
-    host="218.237.65.225",
+    host="**",
     port=3306,
-    user="wjd2165_dev",
-    password="K5jqKGWFZAg2RvT",
-    database="modueum",
+    user="**",
+    password="**",
+    database="**",
     charset="utf8mb4",
     autocommit=True
 )
@@ -993,11 +993,11 @@ ORDER BY jk_code, td;
 '''
 
 conn = pymysql.connect(
-    host="218.237.65.225",
+    host="**",
     port=3306,
-    user="wjd2165_dev",
-    password="K5jqKGWFZAg2RvT",
-    database="modueum",
+    user="**",
+    password="**",
+    database="**",
     charset="utf8mb4",
     autocommit=True
 )
