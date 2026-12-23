@@ -10,22 +10,25 @@ Created on Wed Jan 21 17:26:11 2026
 import pandas as pd
 import numpy as np
 import pymysql
+from datetime import datetime
 import os
 import math
 pd.options.display.float_format = '{:.2f}'.format
 
-os.chdir(r"C:\Users\USER\Desktop\jw\GS지역등급산출등\260506_산출시작")
+# 경로 수정
+os.chdir(r".")
 
 '''데이터 불러오기1'''
-gagu = pd.read_excel("거처의_종류별_거처__가구__가구원__시군구.xlsx",header=[0,1,2], dtype = str)
-ingu = pd.read_excel("성__연령_및_세대구성별_인구__시군구.xlsx",header=[0,1], dtype = str)
-soyu = pd.read_excel('거주지역_주택_소유물건수별_주택소유자수.xlsx', header = [0,1], dtype = str)
-soduk = pd.read_excel('26.05 기준 연소득.xlsx', dtype = str)
-jutaek= pd.read_excel('주택의_종류별_주택__읍면동_연도_끝자리_0__5___시군구_그_외_연도.xlsx', header = [0,1] ,dtype = str)
-j_code = pd.read_excel("지역코드매핑.xlsx", dtype = str, names = ['지역코드1','jk_code'])
+# 이 데이터들 갱신 시점이 언제쯤인지 알아내야한다.
+gagu = pd.read_excel("data/거처의_종류별_거처__가구__가구원__시군구.xlsx",header=[0,1,2], dtype = str)
+ingu = pd.read_excel("data/성__연령_및_세대구성별_인구__시군구.xlsx",header=[0,1], dtype = str)
+soyu = pd.read_excel('data/거주지역_주택_소유물건수별_주택소유자수.xlsx', header = [0,1], dtype = str)
+soduk = pd.read_excel('data/26.05 기준 연소득.xlsx', dtype = str)
+jutaek= pd.read_excel('data/주택의_종류별_주택__읍면동_연도_끝자리_0__5___시군구_그_외_연도.xlsx', header = [0,1] ,dtype = str)
+j_code = pd.read_excel("data/지역코드매핑.xlsx", dtype = str, names = ['지역코드1','jk_code'])
 
 # 소득파일 전분기거 가져와서 지역코드 가져오고 형태 맞춰줌 - 다음 분기 작업때 바뀔수있음
-soduk_past = pd.read_excel('GS지역등급 연소득 최신자료_2026년01월 기준.xlsx', dtype = str)
+soduk_past = pd.read_excel('data/GS지역등급 연소득 최신자료_2026년01월 기준.xlsx', dtype = str)
 soduk = pd.concat([soduk_past.iloc[:,:5], soduk], axis = 1)
 soduk.drop(columns = ['시도','시군구'], inplace = True)
 
@@ -33,8 +36,7 @@ soduk.drop(columns = ['시도','시군구'], inplace = True)
 soduk_r114_gs_ds_grade_income = soduk.copy()
 
 # 소득 파일에 지역코드 붙여줌
-jiyuk = pd.read_excel(r'C:\Users\USER\Downloads\지역코드정리.xlsx', dtype = str)
-
+jiyuk = pd.read_excel('data/지역코드정리.xlsx', dtype = str)
 
 # gagu 군위군 변경
 def fix_gunwi_to_daegu(gagu: pd.DataFrame) -> pd.DataFrame:
@@ -422,6 +424,7 @@ try:
 finally:
     conn.close()
 
+
 # 2. gs_지역등급_내지인거래비율.spl
 query = '''SELECT
   LEFT(CAST(jk_code AS CHAR), 7) AS jk_code,
@@ -467,7 +470,6 @@ try:
         naejiin = pd.DataFrame.from_records(rows, columns=columns)
 finally:
     conn.close()
-
 
 # 3. gs_지역등급_매매실거래평당가.spl
 query = '''SELECT
@@ -518,7 +520,6 @@ try:
         silgeorae = pd.DataFrame.from_records(rows, columns=columns)
 finally:
     conn.close()
-
 
 
 # 4. gs_지역등급_분양물량+가격+기준이상세대수.sql
@@ -1010,8 +1011,6 @@ try:
         mibunyang = pd.DataFrame.from_records(rows, columns=columns)
 finally:
     conn.close()
-
-
 
 
 
@@ -1819,7 +1818,7 @@ result.loc[mask, 'unsold_level_ratio'] = (
     result.loc[mask, 'mibun_y4_2'] / result.loc[mask, 'house_qty']
 )
 
-result.iloc[:,3:] = round(result.iloc[:,3:] ,2)
+# result.iloc[:,3:] = round(result.iloc[:,3:] ,2)
 
 ### 72. 미분양 비율 보정률<GO 열>
 result['unsold_level_adj_ratio'] = np.where(
@@ -1893,19 +1892,21 @@ result.loc[result['effective_demand_to_supply'] == np.inf, 'effective_demand_to_
 result = result.replace(np.inf, np.nan)
 result = result.replace(-np.inf, np.nan)
 
+# 신규 테이블 생성을 위해 복사 *중요
+result_newtable = result.copy()
 
 # 저장 - 1차적으로 완료
 today = pd.Timestamp.today().strftime("%Y%m%d")
 result.to_excel('GS지역등급_{a}.xlsx'.format(a = today), index = False) # 완료
 
-aa = pd.read_excel(r"C:\Users\USER\Desktop\jw\GS지역등급산출등\202601_GS RIS 지역등급 산출자동화(진행) (1)\gs_지역등급_자동화관련.xlsx", sheet_name = '세부로직')
+aa = pd.read_excel("data/gs_지역등급_자동화관련.xlsx", sheet_name = '세부로직')
 mapping_dict = aa.set_index('변수명')['구분'].to_dict()
 
 result22 = result.rename(columns=mapping_dict)
 
-result22.to_excel('결과원본_260610.xlsx', index = False)
+# 결과원본.xlsx 생성 (raw data 확인용)
+result22.to_excel('결과원본_{}.xlsx'.format(pd.Timestamp.today().strftime("%Y%m%d")), index = False)
 
-result22 = pd.read_excel('결과원본_260610.xlsx')
 
 #%%
 
@@ -1915,8 +1916,8 @@ today = pd.Timestamp.today().strftime("%Y%m%d")
 result = pd.read_excel('GS지역등급_{a}.xlsx'.format(a = today), dtype = {'jk_code':'str'})
 # result = pd.read_excel('GS지역등급_20260212.xlsx'.format(a = today), dtype = {'jk_code':'str'})
 
-mapping_result = pd.read_excel('매핑.xlsx', dtype = str)
-gs_grade = pd.read_csv("GS_ds_grade.csv", dtype = str)
+mapping_result = pd.read_excel('data/매핑.xlsx', dtype = str)
+gs_grade = pd.read_csv("data/GS_ds_grade.csv", dtype = str)
 
 
 result['jk_code'] = result['jk_code'].astype(str)
@@ -2046,7 +2047,7 @@ if 'supply_demand_grade' in result2.columns:
     )
 
 
-# 최종 업로드 파일
+# 최종 업로드 파일 생성 - 데이터관리자 업로드
 result2.to_excel('GS지역등급_업로드_{a}.xlsx'.format(a = today), index = False) # 완료
 result2.to_csv('GS지역등급_업로드_{a}.csv'.format(a = today), index = False) # 완료
 
@@ -2068,7 +2069,7 @@ soduk_r114_gs_ds_grade_income2 = soduk_r114_gs_ds_grade_income2[soduk_r114_gs_ds
 soduk_r114_gs_ds_grade_income2.drop(columns = 'jk_code', inplace = True)
 
 # base_date 생성
-soduk_r114_gs_ds_grade_income2['base_date'] = '202505'
+soduk_r114_gs_ds_grade_income2['base_date'] = pd.Timestamp.today().strftime('%Y%m')
 
 # 칼럼 순서 조정
 soduk_r114_gs_ds_grade_income2.insert(0, 'base_date', soduk_r114_gs_ds_grade_income2.pop('base_date'))
@@ -2089,22 +2090,436 @@ soduk_r114_gs_ds_grade_income2[income_cols] = (
     .astype('Int64')
 )
 
-soduk_r114_gs_ds_grade_income2.to_excel('soduk_r114_gs_ds_grade_income2_202605.xlsx', index = False)
+# r114_gs_ds_grade_income 파일 생성 - 데이터관리자 업로드
+today = pd.Timestamp.today().strftime("%Y%m%d")
+soduk_r114_gs_ds_grade_income2.to_excel('soduk_r114_gs_ds_grade_income2_{a}.xlsx'.format(a = today), index = False)
 
 
 ##############
 ##############
 ##############
-import pandas as pd
-
-aa = pd.read_excel(r"C:\Users\USER\Desktop\jw\GS지역등급산출등\202601_GS RIS 지역등급 산출자동화(진행) (1)\gs_지역등급_자동화관련.xlsx", sheet_name = '세부로직')
-data1 = pd.read_excel(r"C:\Users\USER\Downloads\결과원본_26051222.xlsx", sheet_name = 0)
-data2 = pd.read_excel(r"C:\Users\USER\Downloads\결과원본_26051222.xlsx", sheet_name = 1)
-
+'''신규테이블 result_newtable 작업'''
+aa = pd.read_excel(r"./gs_지역등급_자동화관련.xlsx", sheet_name = '세부로직')
 mapping_dict = aa.set_index('변수명')['구분'].to_dict()
 
+result_newtable2 = result_newtable.rename(columns=mapping_dict)
 
-data22 = data2.rename(columns=mapping_dict)
+'''자연발생수요 part'''
+# 일반가구 APT 붙이기
+# 일반가구 APT <general_household_apt>
+result_newtable["general_household_apt"] = sum(
+    (
+        result_newtable[f"general_hh_inc_y{i}"]
+        + result_newtable[f"single_hh_inc_y{i}"]
+    )
+    * result_newtable[f"general_hh_ratio_y{i}"]
+    for i in range(1, 6)
+).div(5).round().astype("Int64")
+
+
+# 외국인가구 APT 붙이기
+# 외국인가구 APT <foreign_household_apt>
+result_newtable["foreign_household_apt"] = sum(
+    result_newtable[f"foreign_hh_inc_y{i}"]
+    * result_newtable[f"foreign_hh_ratio_y{i}"]
+    for i in range(1, 6)
+).div(5).round().astype("Int64")
+
+# 멸실 APT 붙이기
+# 멸실 APT
+demolished_cols = [
+    f"demolished_apt_y{i}"
+    for i in range(1, 6)
+]
+
+# 문자열이나 object 타입을 숫자로 변환
+result_newtable[demolished_cols] = (
+    result_newtable[demolished_cols]
+    .apply(pd.to_numeric, errors="coerce")
+)
+
+# 멸실 APT 5개년 평균 <demolished_apt_avg>
+result_newtable["demolished_apt_avg"] = (
+    result_newtable[demolished_cols]
+    .mean(axis=1)
+    .round()
+    .astype("Int64")
+)
+
+# 자연발생수요 <natural_demand>
+result_newtable["natural_demand"] = (
+    result_newtable["general_household_apt"]
+    + result_newtable["foreign_household_apt"]
+    + result_newtable["demolished_apt_avg"])
+
+'''투자수요 part'''
+# 소화물량
+# 계산에 필요한 컬럼을 숫자형으로 변환
+calc_cols = []
+
+for i in range(1, 4):
+    calc_cols.extend([
+        f"multi_homeowner_inc_y{i}",
+        f"local_buyer_ratio_y{i}",
+        f"adj_price_y{i}",
+        f"absorbed_supply_y{i}",
+        f"nonlocal_buyer_ratio_y{i}",
+        f"internal_invest_demand_3yr_wgt_y{i}",
+    ])
+
+result_newtable[calc_cols] = (
+    result_newtable[calc_cols]
+    .apply(pd.to_numeric, errors="coerce")
+)
+
+
+# 내부투자수요 <internal_investment_demand>
+# h × i × k × 3년 가중치
+result_newtable["internal_investment_demand"] = sum(
+    result_newtable[f"multi_homeowner_inc_y{i}"]
+    * result_newtable[f"local_buyer_ratio_y{i}"] # 화면에 nonlocal로 되어있었음
+    * result_newtable[f"adj_price_y{i}"]
+    * result_newtable[f"internal_invest_demand_3yr_wgt_y{i}"]
+    for i in range(1, 4)
+).round().astype("Int64")
+
+
+# 외부투자수요 <external_investment_demand>
+# g × i × j × 3년 가중치
+result_newtable["external_investment_demand"] = sum(
+    result_newtable[f"absorbed_supply_y{i}"]
+    * result_newtable[f"nonlocal_buyer_ratio_y{i}"]
+    * result_newtable[f"adj_price_y{i}"]
+    * result_newtable[f"external_invest_demand_3yr_wgt_y{i}"]
+    for i in range(1, 4)
+).round().astype("Int64")
+
+
+# 투자수요 <investment_demand>
+result_newtable["investment_demand"] = (
+    result_newtable["internal_investment_demand"]
+    + result_newtable["external_investment_demand"]
+)
+
+'''자연발생 APT 유효수요 part'''
+cols = [
+    "single_and_foreign_hh_inc",
+    "multi_hh_and_demolished_hh_inc",
+    "single_foreign_own_occ_ratio",
+    "multi_demolished_own_occ_ratio",
+    "income_quintile",
+]
+
+result_newtable[cols] = (
+    result_newtable[cols]
+    .apply(pd.to_numeric, errors="coerce")
+)
+
+
+# 1인&외국인가구 증가 유효수요(A) <single_foreign_hh_growth_effective_demand>
+result_newtable["single_foreign_hh_growth_effective_demand"] = (
+    result_newtable["single_and_foreign_hh_inc"]
+    * result_newtable["single_foreign_own_occ_ratio"]
+    * result_newtable["income_quintile"]
+).round().astype("Int64")
+
+
+# 1인 外&멸실가구 증가 유효수요(B) <non_single_demolished_hh_growth_effective_demand>
+result_newtable["non_single_demolished_hh_growth_effective_demand"] = (
+    result_newtable["multi_hh_and_demolished_hh_inc"]
+    * result_newtable["multi_demolished_own_occ_ratio"]
+    * result_newtable["income_quintile"]
+).round().astype("Int64")
+
+
+# 자연발생 APT유효수요 <natural_apt_effective_demand>
+result_newtable["natural_apt_effective_demand"] = (
+    result_newtable["single_foreign_hh_growth_effective_demand"]
+    + result_newtable["non_single_demolished_hh_growth_effective_demand"]
+)
+
+'''미분양 보정 투자수요 part''' # <unsold_level_adj_invest_demand>
+cols = ["mibun_y4", "unsold_level_adj_ratio"]
+
+result_newtable[cols] = (
+    result_newtable[cols]
+    .apply(pd.to_numeric, errors="coerce")
+)
+
+
+result_newtable['unsold_level_adj_invest_demand'] = result_newtable['mibun_y4'] * result_newtable['unsold_level_adj_ratio']
+
+
+'''이전수요 part'''
+# 전용면적 상한 (임의로 수정 가능) <exclusive_area_upper_limit>
+result_newtable['exclusive_area_upper_limit'] = 110
+
+cols = [
+    "apt_hh_over_threshold_mm",
+    "apt_hh_over_threshold_js",
+    "own_hh_ratio",
+    "rent_hh_ratio",
+    "income_quintile",
+    "own_move_plan_yn",
+    "rent_move_plan_yn",
+    "nonapt_move_plan_yn",
+    "nonapt_hh_ratio",
+    "nonapt_price_adj",
+]
+
+result_newtable[cols] = (
+    result_newtable[cols]
+    .apply(pd.to_numeric, errors="coerce")
+)
+
+
+# APT 자가가구(D) <apt_owner_hh>
+result_newtable["apt_owner_hh"] = (
+    result_newtable["apt_hh_over_threshold_mm"]
+    * result_newtable["own_hh_ratio"]
+    * result_newtable["income_quintile"]
+    * result_newtable["own_move_plan_yn"]
+).round().astype("Int64")
+
+
+# APT 임차가구(E) <apt_renter_hh>
+result_newtable["apt_renter_hh"] = (
+    result_newtable["apt_hh_over_threshold_js"]
+    * result_newtable["rent_hh_ratio"]
+    * result_newtable["income_quintile"]
+    * result_newtable["rent_move_plan_yn"]
+).round().astype("Int64")
+
+
+# 非 APT 가구(F) <nonapt_move_demand>
+result_newtable["nonapt_move_demand"] = (
+    (
+        result_newtable["apt_owner_hh"]
+        + result_newtable["apt_renter_hh"]
+    )
+    * result_newtable["nonapt_hh_ratio"]
+    * result_newtable["nonapt_move_plan_yn"]
+    * result_newtable["nonapt_price_adj"]
+).round().astype("Int64")
+
+
+
+# 이전수요 <total_move_demand>
+result_newtable["total_move_demand"] = (
+    result_newtable["apt_owner_hh"]
+    + result_newtable["apt_renter_hh"]
+    + result_newtable["nonapt_move_demand"]
+)
+
+
+### 산식 확인용 테이블
+# 기본 식별 컬럼
+id_cols = [
+    "행정구역별(시군구)",
+    "지역코드1",
+    "jk_code",
+    "시군구",
+]
+
+
+# 1. 자연발생수요
+natural_demand_cols = (
+    [f"general_hh_inc_y{i}" for i in range(1, 6)]
+    + [f"single_hh_inc_y{i}" for i in range(1, 6)]
+    + [f"general_hh_ratio_y{i}" for i in range(1, 6)]
+    + [f"foreign_hh_inc_y{i}" for i in range(1, 6)]
+    + [f"foreign_hh_ratio_y{i}" for i in range(1, 6)]
+    + [f"demolished_apt_y{i}" for i in range(1, 6)]
+    + [
+        "general_household_apt",
+        "foreign_household_apt",
+        "demolished_apt_avg",
+        "natural_demand",
+    ]
+)
+
+
+# 2. 투자수요
+investment_demand_cols = (
+    [f"multi_homeowner_inc_y{i}" for i in range(1, 4)]
+    + [f"local_buyer_ratio_y{i}" for i in range(1, 4)]
+    + [f"adj_price_y{i}" for i in range(1, 4)]
+    + [f"absorbed_supply_y{i}" for i in range(1, 4)]
+    + [f"nonlocal_buyer_ratio_y{i}" for i in range(1, 4)]
+    + [f"internal_invest_demand_3yr_wgt_y{i}" for i in range(1, 4)]
+    + [
+        "internal_investment_demand",
+        "external_investment_demand",
+        "investment_demand",
+    ]
+)
+
+
+# 3. 자연발생 APT 유효수요
+effective_natural_demand_cols = [
+    "single_and_foreign_hh_inc",
+    "single_foreign_own_occ_ratio",
+    "income_quintile",
+    "single_foreign_hh_growth_effective_demand",
+
+    "multi_hh_and_demolished_hh_inc",
+    "multi_demolished_own_occ_ratio",
+    "non_single_demolished_hh_growth_effective_demand",
+
+    "natural_apt_effective_demand",
+]
+
+
+# 4. 미분양 보정 투자수요
+unsold_adjustment_cols = [
+    "mibun_y4",
+    "unsold_level_adj_ratio",
+    "unsold_level_adj_invest_demand",
+]
+
+
+# 5. 이전수요
+move_demand_cols = [
+    "apt_hh_over_threshold_mm",
+    "apt_hh_over_threshold_js",
+    "exclusive_area_upper_limit",
+
+    "own_hh_ratio",
+    "income_quintile",
+    "own_move_plan_yn",
+    "apt_owner_hh",
+
+    "rent_hh_ratio",
+    "rent_move_plan_yn",
+    "apt_renter_hh",
+
+    "nonapt_hh_ratio",
+    "nonapt_move_plan_yn",
+    "nonapt_price_adj",
+    "nonapt_move_demand",
+
+    "total_move_demand",
+]
+
+
+# 전체 컬럼 합치기
+check_cols = (
+    id_cols
+    + natural_demand_cols
+    + investment_demand_cols
+    + effective_natural_demand_cols
+    + unsold_adjustment_cols
+    + move_demand_cols
+)
+
+
+# 산식 확인용 테이블 생성
+result_newtable_check = result_newtable[check_cols].copy()
+result_newtable = result_newtable.drop(columns=check_cols)
+
+# result2와 동일한 loc_code 붙이기
+result_newtable_check = result_newtable_check.merge(
+    mapping_result[["jk_code", "법정동코드"]],
+    on="jk_code",
+    how="left"
+)
+
+# 법정동코드 앞 5자리를 loc_code로 사용
+result_newtable_check["loc_code"] = (
+    result_newtable_check["법정동코드"].str[:5]
+)
+
+# 법정동코드는 제거
+result_newtable_check.drop(
+    columns=["법정동코드"],
+    inplace=True
+)
+
+# loc_code를 jk_code 다음 위치로 이동
+result_newtable_check.insert(
+    3,
+    "loc_code",
+    result_newtable_check.pop("loc_code")
+)
+
+
+# result_newtable_check.sort_values(by = '시군구', key = lambda x : ~x.isin(['과천시','종로구']), inplace = True)
+# result_newtable_check.index = range(0,len(result_newtable_check))
+
+
+# 두 데이터프레임의 기존 행 순서를 유지한 채 인덱스만 초기화
+result_newtable_check = result_newtable_check.reset_index(drop=True)
+result_newtable = result_newtable.reset_index(drop=True)
+
+# 동일한 행 순서끼리 가로 결합
+result_newtable_final = pd.concat([result_newtable_check, result_newtable,], axis=1)
+
+
+# 소득금액 얼마 ~ 얼마미만 영문 변환
+s_convert = {'1500~2000만원미만':'income_15_20m',
+             '2000~2500만원미만' : 'income_20_25m',
+             '2500~3000만원미만' : 'income_25_30m',
+             '3000~4000만원미만' : 'income_30_40m',
+             '4000~5000만원미만' : 'income_40_50m',
+             '5000~6000만원미만' : 'income_50_60m',
+             '6000~7000만원미만' : 'income_60_70m',
+             '7000만원~1억미만' : 'income_70_100m',
+             '1억이상' : 'income_100m_over'}
+
+result_newtable_final.rename(columns = s_convert, inplace = True)
+
+# 필요한 칼럼들 영어로 변경
+e_convert = {'금리':'interest_rate',
+             '상환기간(연)':'repayment_y',
+             '평균분양가':'py_bprice_y3*34',
+             '대출수준':'loan_level',
+             '월상환금액(만원)':'monthly_repayment',
+             '연소득금액':'annual_income',
+             '소득분위':'income_quintile'}
+
+
+result_newtable_final.rename(columns = e_convert, inplace = True)
+
+a_check = result_newtable_final.copy()
+a_check.sort_values(by = '시군구', key = lambda x : x != '과천시', inplace = True)
+
+# 한글칼럼 필요없는거 삭제
+result_newtable_final.drop(columns = ['계','소득분위2','소득분위3','2025'], inplace = True)
+
+# 지역코드 필요없는거 삭제
+result_newtable_final.drop(columns = ['행정구역별(시군구)', '지역코드1', 'jk_code','시군구'], inplace = True)
+
+# income_quintile은 맨 처음 등장하는 것만 유지
+result_newtable_final = result_newtable_final.loc[:,~((result_newtable_final.columns == "income_quintile")
+        & result_newtable_final.columns.duplicated(keep="first"))]
+
+
+
+def remove_duplicate_columns_if_same(df: pd.DataFrame) -> pd.DataFrame:
+    result = df.copy()
+
+    for col in df.columns[df.columns.duplicated()].unique():
+        same_name_cols = df.loc[:, df.columns == col]
+
+        # 같은 컬럼명을 가진 컬럼들의 값이 모두 동일한지 체크
+        if same_name_cols.nunique(axis=1, dropna=False).eq(1).all():
+            # 첫 번째 컬럼만 남기고 제거
+            result = result.loc[:, ~(
+                (result.columns == col) & result.columns.duplicated()
+            )]
+        else:
+            raise ValueError(f"같은 컬럼명 '{col}'의 값이 서로 다릅니다.")
+
+    return result
+
+
+result_newtable_final2 = remove_duplicate_columns_if_same(result_newtable_final)
+
+result_newtable_final2 = result_newtable_final2[result_newtable_final2['loc_code'].notnull()]
+
+# r114_gs_ds_grade_detail 테이블 생성완료 - 데이터관리자 업로드
+result_newtable_final2.to_excel('신규테이블_생성완료_{}.xlsx'.format(datetime.today().strftime('%y%m%d')), index = False)
+result_newtable_final2.to_csv('신규테이블_생성완료_{}.csv'.format(datetime.today().strftime('%y%m%d')), index = False)
 
 
 
